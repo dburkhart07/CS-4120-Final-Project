@@ -4,3 +4,4 @@ transformers
 torch
 accelerate
 seqeval
+nltk
