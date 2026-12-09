@@ -2,7 +2,7 @@ import sklearn_crfsuite
 from sklearn_crfsuite.metrics import flat_classification_report
 import json
 import time
-from seqeval.metrics import classification_report, f1_score
+from seqeval.metrics import f1_score, precision_score, recall_score
 from itertools import product
 import nltk
 nltk.download('averaged_perceptron_tagger_eng', quiet=True)
@@ -157,9 +157,11 @@ predict_start = time.time()
 y_pred = crf.predict(X_test)
 predict_time = time.time() - predict_start
 
-labels = [l for l in crf.classes_ if l != 'O']
-# print(flat_classification_report(y_test, y_pred, labels=labels, digits=3))
-print(classification_report(y_test, y_pred, digits=3))
+for avg in ['micro', 'macro', 'weighted']:
+    precision = precision_score(y_test, y_pred, average=avg)
+    recall = recall_score(y_test, y_pred, average=avg)
+    f1 = f1_score(y_test, y_pred, average=avg)
+    print(f"{avg} avg — precision: {precision:.3f}  recall: {recall:.3f}  f1: {f1:.3f}")
 
 print(f"Training time: {train_time:.1f}s")
 print(f"Inference time: {predict_time:.1f}s")
