@@ -1,8 +1,8 @@
 import json
+import argparse
 from collections import Counter, defaultdict
 from pathlib import Path
 from time import perf_counter
-
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -15,7 +15,6 @@ def load_data(path):
 def extract_entities(tags):
     entities = set()
     index = 0
-
     while index < len(tags):
         if not tags[index].startswith("B-"):
             index += 1
@@ -29,7 +28,6 @@ def extract_entities(tags):
 
         entities.add((index, end, entity_type))
         index = end
-
     return entities
 
 
@@ -57,7 +55,6 @@ def build_dictionary(train_data):
         )[0]
 
         entity_dictionary[name] = best_type
-
     return entity_dictionary
 
 
@@ -87,7 +84,6 @@ def predict(tokens, entity_dictionary, max_entity_length):
 
         if not matched:
             index += 1
-
     return predictions
 
 
@@ -101,17 +97,22 @@ def calculate_scores(gold, predicted):
         if precision + recall
         else 0.0
     )
-
     return precision, recall, f1
 
+parser = argparse.ArgumentParser()
+parser.add_argument(
+    "--split",
+    choices=["validation", "test"],
+    default="validation",
+)
+args = parser.parse_args()
 
-# Load the prepared data.
+# Load the data.
 train_data = load_data(BASE_DIR / "data" / "train.jsonl")
-validation_data = load_data(BASE_DIR / "data" / "validation.jsonl")
+validation_data = load_data(BASE_DIR / "data" / f"{args.split}.jsonl")
 
 # Build the dictionary and measure construction time.
 build_start = perf_counter()
-
 entity_dictionary = build_dictionary(train_data)
 max_entity_length = max(
     (len(name) for name in entity_dictionary),
@@ -120,9 +121,8 @@ max_entity_length = max(
 
 build_seconds = perf_counter() - build_start
 
-# Predict validation labels and measure inference time.
+# Predict selected split labels and measure inference time.
 prediction_start = perf_counter()
-
 all_predictions = [
     predict(
         example["tokens"],
@@ -134,10 +134,9 @@ all_predictions = [
 
 prediction_seconds = perf_counter() - prediction_start
 
-# Save predictions.
 output_dir = BASE_DIR / "predictions"
 output_dir.mkdir(exist_ok=True)
-output_path = output_dir / "rule_based_validation.jsonl"
+output_path = output_dir / f"rule_based_{args.split}.jsonl"
 
 with output_path.open("w", encoding="utf-8") as file:
     for example, predicted_tags in zip(validation_data, all_predictions):
@@ -160,32 +159,22 @@ for sentence_index, (example, predicted_tags) in enumerate(
     for start, end, entity_type in extract_entities(predicted_tags):
         predicted_entities.add((sentence_index, start, end, entity_type))
 
-# Print timings and evaluation results.
 print(f"Dictionary entries: {len(entity_dictionary):,}")
 print(f"Dictionary build time: {build_seconds:.4f} seconds")
-print(f"Validation prediction time: {prediction_seconds:.4f} seconds")
+print(f"{args.split.capitalize()} prediction time: {prediction_seconds:.4f} seconds")
 print(f"Saved predictions to: {output_path}")
 
-print("\nValidation entity-level results")
-print(f"{'Type':10} {'Precision':>10} {'Recall':>10} {'F1':>10}")
+print(f"\n{args.split.capitalize()} entity-level results")
+print(f"{'Type':10} {'Precision':>10} {'Recall':>10} {'F1':>10} {'Entities':>10}")
 
 for entity_type in ["Overall", "PER", "ORG", "LOC", "MISC"]:
     if entity_type == "Overall":
         gold = gold_entities
         predicted = predicted_entities
     else:
-        gold = {
-            entity for entity in gold_entities
-            if entity[3] == entity_type
-        }
-        predicted = {
-            entity for entity in predicted_entities
-            if entity[3] == entity_type
-        }
+        gold = { entity for entity in gold_entities if entity[3] == entity_type }
+        predicted = { entity for entity in predicted_entities if entity[3] == entity_type}
 
     precision, recall, f1 = calculate_scores(gold, predicted)
 
-    print(
-        f"{entity_type:10} {precision:10.4f} "
-        f"{recall:10.4f} {f1:10.4f}"
-    )
+    print(f"{entity_type:10} {precision:10.4f} {recall:10.4f} {f1:10.4f} {len(gold):10,d}")
