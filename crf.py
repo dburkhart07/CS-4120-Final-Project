@@ -1,5 +1,4 @@
 import sklearn_crfsuite
-from sklearn_crfsuite.metrics import flat_classification_report
 import json
 import time
 from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
@@ -7,7 +6,7 @@ from itertools import product
 import nltk
 nltk.download('averaged_perceptron_tagger_eng', quiet=True)
 
-
+# Give a word in a sentence a list of features to help infer its NER tag
 def word2features(sentence, pos_tags, i):
     word = sentence[i]
     features = {
@@ -77,7 +76,7 @@ def word2features(sentence, pos_tags, i):
 
     return features
 
-
+# Go through each list of tokens and append their word features onto them as the trained data
 def prepare_data_for_crf(X):
     X_crf = []
     for tokens in X:
@@ -89,6 +88,7 @@ def prepare_data_for_crf(X):
 
     return X_crf
 
+# Runs a hyperparmeter search, training on the actual training data and testing on the validation to get the best parameters
 def hyperparameter_search(X_train, y_train, X_test, y_test):
     c1_values = [0.01, 0.05, 0.1, 0.5]
     c2_values = [0.01, 0.05, 0.1, 0.5]
@@ -136,19 +136,18 @@ X_test = prepare_data_for_crf([record["tokens"] for record in test_data])
 y_test = [record["ner_tags"] for record in test_data]
 
 # Get the best hyperparameters using validation set (only run once to get values below)
-hyperparameter_search(X_train, y_train, X_val, y_val)
+# hyperparameter_search(X_train, y_train, X_val, y_val)
+
+# Combine train and validation data now that hyperparameters are fixed
+X_full = X_train + X_val
+y_full = y_train + y_val
 
 # Initialize model and train it
-crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.1, c2=0.05, max_iterations=100, all_possible_states=True)
+crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.01, c2=0.05, max_iterations=100, all_possible_states=True)
 
-# Steps for CRF fitting:
-# 1. Building a feature-to-index mapping across all the training data
-# 2. Building a CRF graph (each token position has a state, transition features between dependencies,
-# and state features for handcrafted features and possible tags). Looks at every label at every position
-# 3. Maximizes conditional log-likelihood of correct tag sequence given input features
-# 4. Applies regularization, and other optimization steps
+# Fit CRF model on train + validation data
 train_start = time.time()
-crf.fit(X_train, y_train)
+crf.fit(X_full, y_full)
 train_time = time.time() - train_start
 
 # Test the model
