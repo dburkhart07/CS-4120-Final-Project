@@ -111,6 +111,11 @@ args = parser.parse_args()
 train_data = load_data(BASE_DIR / "data" / "train.jsonl")
 validation_data = load_data(BASE_DIR / "data" / f"{args.split}.jsonl")
 
+# For the final test run, build the dictionary from train + validation,
+# matching the training data used by the CRF and DistilBERT.
+if args.split == "test":
+    train_data = train_data + load_data(BASE_DIR / "data" / "validation.jsonl")
+
 # Build the dictionary and measure construction time.
 build_start = perf_counter()
 entity_dictionary = build_dictionary(train_data)
