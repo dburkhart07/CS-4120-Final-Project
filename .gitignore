@@ -3,3 +3,5 @@ cs4120/
 __pycache__/
 .DS_Store
 distilbert-output/
+predictions/
+distilbert_run.log

@@ -1,7 +1,8 @@
 datasets==4.5.0
-sklearn_crfsuite
-transformers
-torch
-accelerate
-seqeval
-nltk
+sklearn-crfsuite==0.5.0
+transformers==5.20.2
+torch==2.14.1
+accelerate==1.15.0
+seqeval==1.2.2
+nltk==3.10.4
+numpy==2.5.4

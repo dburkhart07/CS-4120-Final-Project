@@ -1,5 +1,4 @@
 import sklearn_crfsuite
-from sklearn_crfsuite.metrics import flat_classification_report
 import json
 import time
 from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
@@ -89,7 +88,8 @@ def prepare_data_for_crf(X):
 
     return X_crf
 
-def hyperparameter_search(X_train, y_train, X_test, y_test):
+# Grid search scored on the validation set so the test set stays unseen
+def hyperparameter_search(X_train, y_train, X_val, y_val):
     c1_values = [0.01, 0.05, 0.1, 0.5]
     c2_values = [0.01, 0.05, 0.1, 0.5]
     max_iter_values = [100, 200, 300]
@@ -104,10 +104,10 @@ def hyperparameter_search(X_train, y_train, X_test, y_test):
             max_iterations=max_iter, all_possible_states=True
         )
         crf.fit(X_train, y_train)
-        y_pred = crf.predict(X_test)
+        y_pred = crf.predict(X_val)
 
-        macro_f1 = f1_score(y_test, y_pred, average='macro')
-        weighted_f1 = f1_score(y_test, y_pred, average='weighted')
+        macro_f1 = f1_score(y_val, y_pred, average='macro')
+        weighted_f1 = f1_score(y_val, y_pred, average='weighted')
 
         # Print macro and weighted F1 for visibility
         print(f"macro_f1={macro_f1:.4f}, weighted_f1={weighted_f1:.4f}")
