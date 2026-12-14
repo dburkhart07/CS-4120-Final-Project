@@ -144,7 +144,8 @@ def compute_metrics(eval_pred):
 
 # fine-tunes one setup and scores it on the validation (dev) set
 # the test set is not used here so it does not affect which setup we pick
-def run_experiment(experiment):
+# final=True trains on train + validation together and skips the validation scores
+def run_experiment(experiment, final=False):
 
     # same seed every run so the new classifier layer starts the same way
     set_seed( SEED)
@@ -152,8 +153,13 @@ def run_experiment(experiment):
     tokenizer =AutoTokenizer.from_pretrained(experiment["model_name"])
 
 
-    train_dataset = to_dataset(train_data,tokenizer)
-    validation_dataset=to_dataset(validation_data, tokenizer)
+    if final:
+        # validation was only used to pick the setup so now it can be extra training data
+        train_dataset = to_dataset(train_data + validation_data,tokenizer)
+        validation_dataset= None
+    else:
+        train_dataset = to_dataset(train_data,tokenizer)
+        validation_dataset=to_dataset(validation_data, tokenizer)
 
     # pretrained encoder + a linear classifier head on every token
     # all the weights get updated (fine-tuning), not just the head
@@ -169,7 +175,7 @@ def run_experiment(experiment):
 
         per_device_train_batch_size=BATCH_SIZE,
         per_device_eval_batch_size =BATCH_SIZE,
-        eval_strategy="epoch",
+        eval_strategy="no" if final else "epoch",
         save_strategy ="no",
         logging_steps = 100,
         report_to="none",
@@ -190,26 +196,27 @@ def run_experiment(experiment):
     trainer.train()
     train_time = time.time()-start
 
-    validation_metrics =trainer.evaluate()
-
     result = {
         "model_name" : experiment["model_name"],
         "epochs": experiment["epochs"],
         "learning_rate":experiment["learning_rate"],
-
-        "validation_precision": validation_metrics["eval_precision"],
-        "validation_recall" : validation_metrics["eval_recall"],
-        "validation_f1":validation_metrics["eval_f1"],
         "training_time": train_time,
     }
+
+    # the final model has no validation set left to score on
+    if not final:
+        validation_metrics =trainer.evaluate()
+
+        result["validation_precision"]= validation_metrics["eval_precision"]
+        result["validation_recall"] = validation_metrics["eval_recall"]
+        result["validation_f1"] =validation_metrics["eval_f1"]
+
     return trainer,tokenizer, result
 
 
 # run every setup and keep the one with the best validation f1
 results =[]
 best_result= None
-best_trainer = None
-best_tokenizer =None
 
 for experiment in EXPERIMENTS:
 
@@ -223,8 +230,6 @@ for experiment in EXPERIMENTS:
 
     if best_result is None or result["validation_f1"] >best_result["validation_f1"]:
         best_result = result
-        best_trainer= trainer
-        best_tokenizer = tokenizer
 
 
 print("\nvalidation results for every setup")
@@ -236,11 +241,16 @@ for result in results:
 print(f"\nbest setup: {best_result['model_name']}, {best_result['epochs']} epochs, lr {best_result['learning_rate']}" )
 
 
-# run the best setup on the test set once
-test_dataset= to_dataset(test_data, best_tokenizer)
+# retrain the best setup on train + validation to get the most data for the final model
+print("\ntraining final model on train + validation")
+final_trainer, final_tokenizer, final_result= run_experiment(best_result, final=True)
+
+
+# run the final model on the test set once
+test_dataset= to_dataset(test_data, final_tokenizer)
 
 start= time.time()
-output =best_trainer.predict(test_dataset)
+output =final_trainer.predict(test_dataset)
 inference_time = time.time() - start
 
 print( "\ntest results")
@@ -249,7 +259,7 @@ print(f"precision: {output.metrics['test_precision']:.4f}")
 print(f"recall: {output.metrics['test_recall']:.4f}")
 print(f"f1: {output.metrics['test_f1']:.4f}")
 
-print(f"training time: {best_result['training_time']:.1f}s" )
+print(f"training time: {final_result['training_time']:.1f}s" )
 print(f"inference time: {inference_time:.1f}s")
 
 true_tags, pred_tags = to_tag_sequences(output.predictions, output.label_ids)
