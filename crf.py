@@ -88,13 +88,8 @@ def prepare_data_for_crf(X):
 
     return X_crf
 
-<<<<<<< HEAD
-# Runs a hyperparmeter search, training on the actual training data and testing on the validation to get the best parameters
-def hyperparameter_search(X_train, y_train, X_test, y_test):
-=======
-# Grid search scored on the validation set so the test set stays unseen
+# Runs a hyperparameter search, training on the actual training data and testing on the validation to get the best parameters
 def hyperparameter_search(X_train, y_train, X_val, y_val):
->>>>>>> 74c52019cbd7aa36012474c326e40c7cd8c04e26
     c1_values = [0.01, 0.05, 0.1, 0.5]
     c2_values = [0.01, 0.05, 0.1, 0.5]
     max_iter_values = [100, 200, 300]
@@ -152,6 +147,7 @@ train_start = time.time()
 crf.fit(X_train + X_val, y_train + y_val)
 train_time = time.time() - train_start
 
+predict_start = time.time()
 y_pred = crf.predict(X_test)
 predict_time = time.time() - predict_start
 for avg in ['micro', 'macro', 'weighted']:
