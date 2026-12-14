@@ -136,10 +136,10 @@ X_test = prepare_data_for_crf([record["tokens"] for record in test_data])
 y_test = [record["ner_tags"] for record in test_data]
 
 # Get the best hyperparameters using validation set (only run once to get values below)
-hyperparameter_search(X_train, y_train, X_val, y_val)
+# hyperparameter_search(X_train, y_train, X_val, y_val)
 
 # Initialize model and train it
-crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.1, c2=0.05, max_iterations=100, all_possible_states=True)
+crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.01, c2=0.05, max_iterations=100, all_possible_states=True)
 
 # Steps for CRF fitting:
 # 1. Building a feature-to-index mapping across all the training data
@@ -148,7 +148,8 @@ crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.1, c2=0.05, max_iterations=10
 # 3. Maximizes conditional log-likelihood of correct tag sequence given input features
 # 4. Applies regularization, and other optimization steps
 train_start = time.time()
-crf.fit(X_train, y_train)
+# Train the final model on train + validation now that the hyperparameters are chosen
+crf.fit(X_train + X_val, y_train + y_val)
 train_time = time.time() - train_start
 
 # Test the model
