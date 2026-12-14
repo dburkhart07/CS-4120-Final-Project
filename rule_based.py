@@ -7,11 +7,14 @@ from time import perf_counter
 BASE_DIR = Path(__file__).resolve().parent
 
 
+# Read a JSONL file into a list of sentence records
 def load_data(path):
     with path.open(encoding="utf-8") as file:
         return [json.loads(line) for line in file]
 
 
+# Turn a BIO2 tag sequence into a set of start end and type spans
+# A span starts at a B tag and continues over the matching I tags
 def extract_entities(tags):
     entities = set()
     index = 0
@@ -31,6 +34,9 @@ def extract_entities(tags):
     return entities
 
 
+# Build the lookup dictionary from labeled entities
+# Each exact token sequence maps to the type it was tagged with most often
+# Ties go to the type that comes first alphabetically
 def build_dictionary(train_data):
     entity_counts = defaultdict(Counter)
 
@@ -58,6 +64,8 @@ def build_dictionary(train_data):
     return entity_dictionary
 
 
+# Tag a sentence by scanning left to right for the longest dictionary match
+# Matched words get B and I tags and everything else stays O
 def predict(tokens, entity_dictionary, max_entity_length):
     predictions = ["O"] * len(tokens)
     index = 0
@@ -66,6 +74,7 @@ def predict(tokens, entity_dictionary, max_entity_length):
         max_length = min(max_entity_length, len(tokens) - index)
         matched = False
 
+        # Try the longest possible match first so multi word names win
         for length in range(max_length, 0, -1):
             name = tuple(tokens[index:index + length])
             entity_type = entity_dictionary.get(name)
@@ -78,6 +87,7 @@ def predict(tokens, entity_dictionary, max_entity_length):
             for offset in range(1, length):
                 predictions[index + offset] = f"I-{entity_type}"
 
+            # Skip past the match so matches never overlap
             index += length
             matched = True
             break
@@ -87,6 +97,8 @@ def predict(tokens, entity_dictionary, max_entity_length):
     return predictions
 
 
+# Entity level precision recall and F1
+# A prediction only counts if its sentence span and type all match a gold entity
 def calculate_scores(gold, predicted):
     correct = len(gold & predicted)
 
@@ -99,6 +111,8 @@ def calculate_scores(gold, predicted):
     )
     return precision, recall, f1
 
+# Pick which split to score
+# Set split to test for the final results in the report
 parser = argparse.ArgumentParser()
 parser.add_argument(
     "--split",
@@ -110,6 +124,11 @@ args = parser.parse_args()
 # Load the data.
 train_data = load_data(BASE_DIR / "data" / "train.jsonl")
 validation_data = load_data(BASE_DIR / "data" / f"{args.split}.jsonl")
+
+# For the final test run, build the dictionary from train + validation,
+# matching the training data used by the CRF and DistilBERT.
+if args.split == "test":
+    train_data = train_data + load_data(BASE_DIR / "data" / "validation.jsonl")
 
 # Build the dictionary and measure construction time.
 build_start = perf_counter()
