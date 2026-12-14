@@ -4,10 +4,28 @@ This CS4120 project compares a rule-based model, a Conditional Random Field (CRF
 
 ## Setup
 
-Install the data preparation dependency:
+Create and activate a virtual environment:
 
 ```bash
-python -m pip install datasets==4.5.0
+python -m venv .venv
+```
+
+On Linux / macOS:
+
+```bash
+source .venv/bin/activate
+```
+
+On Windows:
+
+```bash
+.venv\Scripts\activate
+```
+
+Install dependencies:
+
+```bash
+pip install -r requirements.txt
 ```
 
 ## Dataset
@@ -75,4 +93,24 @@ with open("data/train.jsonl", encoding="utf-8") as file:
 
 print(train_data[0]["tokens"])
 print(train_data[0]["ner_tags"])
+```
+
+## Running the Models (Note: data.py must be run before any of these)
+
+**Rule-Based**: Uses handcrafted pattern-matching rules (capitalization, gazetteers, context clues) to tag entities without any training.
+
+```bash
+python rule_based.py
+```
+
+**CRF**: Trains a Conditional Random Field on hand-engineered features like word shape, POS tags, and prefixes/suffixes to predict entity labels as a sequence.
+
+```bash
+python crf.py
+```
+
+**DistilBERT**: Fine-tunes a pre-trained DistilBERT transformer on the NER task, running several experiments that vary the model variant, epochs, and learning rate.
+
+```bash
+python distilbert.py
 ```

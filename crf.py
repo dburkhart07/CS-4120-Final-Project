@@ -2,7 +2,7 @@ import sklearn_crfsuite
 from sklearn_crfsuite.metrics import flat_classification_report
 import json
 import time
-from seqeval.metrics import f1_score, precision_score, recall_score
+from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
 from itertools import product
 import nltk
 nltk.download('averaged_perceptron_tagger_eng', quiet=True)
@@ -119,25 +119,24 @@ def hyperparameter_search(X_train, y_train, X_test, y_test):
 
     print(f"\nBest params: {best_params} with weighted_f1={best_f1:.4f}")
 
-
-
-
-
-
-# Load train data
+# Load train, validation, and test data
 with open("data/train.jsonl", encoding="utf-8") as file:
     train_data = [json.loads(line) for line in file]
+with open("data/validation.jsonl", encoding="utf-8") as file:
+    validation_data = [json.loads(line) for line in file]
 with open("data/test.jsonl", encoding="utf-8") as file:
     test_data = [json.loads(line) for line in file]
 
 # Prepare dataset
 X_train = prepare_data_for_crf([record["tokens"] for record in train_data])
 y_train = [record["ner_tags"] for record in train_data]
+X_val = prepare_data_for_crf([record["tokens"] for record in validation_data])
+y_val = [record["ner_tags"] for record in validation_data]
 X_test = prepare_data_for_crf([record["tokens"] for record in test_data])
 y_test = [record["ner_tags"] for record in test_data]
 
-# Get the best hyperparameters (only run once to get values below)
-# hyperparameter_search(X_train, y_train, X_test, y_test)
+# Get the best hyperparameters using validation set (only run once to get values below)
+hyperparameter_search(X_train, y_train, X_val, y_val)
 
 # Initialize model and train it
 crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.1, c2=0.05, max_iterations=100, all_possible_states=True)
@@ -165,3 +164,6 @@ for avg in ['micro', 'macro', 'weighted']:
 
 print(f"Training time: {train_time:.1f}s")
 print(f"Inference time: {predict_time:.1f}s")
+
+print("\nPer-entity results:")
+print(classification_report(y_test, y_pred, digits=4))
