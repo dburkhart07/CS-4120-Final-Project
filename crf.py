@@ -106,18 +106,15 @@ def hyperparameter_search(X_train, y_train, X_val, y_val):
         crf.fit(X_train, y_train)
         y_pred = crf.predict(X_val)
 
-        macro_f1 = f1_score(y_val, y_pred, average='macro')
-        weighted_f1 = f1_score(y_val, y_pred, average='weighted')
+        micro_f1 = f1_score(y_val, y_pred, average='micro')
 
-        # Print macro and weighted F1 for visibility
-        print(f"macro_f1={macro_f1:.4f}, weighted_f1={weighted_f1:.4f}")
+        print(f"c1={c1}, c2={c2}, max_iter={max_iter} — micro_f1={micro_f1:.4f}")
 
-        # Use weighted F1 for determining the best hyperparameters
-        if weighted_f1 > best_f1:
-            best_f1 = weighted_f1
+        if micro_f1 > best_f1:
+            best_f1 = micro_f1
             best_params = {'c1': c1, 'c2': c2, 'max_iterations': max_iter}
 
-    print(f"\nBest params: {best_params} with weighted_f1={best_f1:.4f}")
+    print(f"\nBest params: {best_params} with micro_f1={best_f1:.4f}")
 
 # Load train, validation, and test data
 with open("data/train.jsonl", encoding="utf-8") as file:
