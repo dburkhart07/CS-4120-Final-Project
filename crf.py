@@ -1,5 +1,6 @@
 import sklearn_crfsuite
 import json
+import os
 import time
 from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
 from itertools import product
@@ -158,3 +159,18 @@ print(f"Inference time: {predict_time:.1f}s")
 
 print("\nPer-entity results:")
 print(classification_report(y_test, y_pred, digits=4))
+
+# save predicted tags so the error analysis script can use them
+os.makedirs("predictions", exist_ok=True)
+predictions_path = os.path.join("predictions", "crf_test.jsonl")
+
+with open(predictions_path, "w", encoding="utf-8") as file:
+    for record, predicted_tags in zip(test_data, y_pred):
+        line = {
+            "id": record["id"],
+            "tokens": record["tokens"],
+            "pred_tags": list(predicted_tags),
+        }
+        file.write(json.dumps(line, ensure_ascii=False) + "\n")
+
+print(f"Saved predictions to: {predictions_path}")
