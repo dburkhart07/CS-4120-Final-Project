@@ -133,7 +133,7 @@ X_test = prepare_data_for_crf([record["tokens"] for record in test_data])
 y_test = [record["ner_tags"] for record in test_data]
 
 # Get the best hyperparameters using validation set (only run once to get values below)
-# hyperparameter_search(X_train, y_train, X_val, y_val)
+hyperparameter_search(X_train, y_train, X_val, y_val)
 
 # Initialize model and train it
 crf = sklearn_crfsuite.CRF(algorithm='lbfgs', c1=0.01, c2=0.05, max_iterations=100, all_possible_states=True)

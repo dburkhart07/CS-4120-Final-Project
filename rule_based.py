@@ -3,6 +3,7 @@ import argparse
 from collections import Counter, defaultdict
 from pathlib import Path
 from time import perf_counter
+from seqeval.metrics import classification_report, f1_score, precision_score, recall_score
 
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -97,19 +98,6 @@ def predict(tokens, entity_dictionary, max_entity_length):
     return predictions
 
 
-# Entity level precision recall and F1
-# A prediction only counts if its sentence span and type all match a gold entity
-def calculate_scores(gold, predicted):
-    correct = len(gold & predicted)
-
-    precision = correct / len(predicted) if predicted else 0.0
-    recall = correct / len(gold) if gold else 0.0
-    f1 = (
-        2 * precision * recall / (precision + recall)
-        if precision + recall
-        else 0.0
-    )
-    return precision, recall, f1
 
 # Pick which split to score
 # Set split to test for the final results in the report
@@ -166,34 +154,30 @@ with output_path.open("w", encoding="utf-8") as file:
         }
         file.write(json.dumps(record, ensure_ascii=False) + "\n")
 
-gold_entities = set()
-predicted_entities = set()
-
-for sentence_index, (example, predicted_tags) in enumerate(
-    zip(validation_data, all_predictions)
-):
-    for start, end, entity_type in extract_entities(example["ner_tags"]):
-        gold_entities.add((sentence_index, start, end, entity_type))
-
-    for start, end, entity_type in extract_entities(predicted_tags):
-        predicted_entities.add((sentence_index, start, end, entity_type))
+# Collect gold and predicted tag sequences for seqeval
+y_true = [example["ner_tags"] for example in validation_data]
+y_pred = all_predictions
 
 print(f"Dictionary entries: {len(entity_dictionary):,}")
 print(f"Dictionary build time: {build_seconds:.4f} seconds")
 print(f"{args.split.capitalize()} prediction time: {prediction_seconds:.4f} seconds")
 print(f"Saved predictions to: {output_path}")
 
+# Count gold entities per type
+gold_entity_counts = Counter()
+for tags in y_true:
+    for tag in tags:
+        if tag.startswith("B-"):
+            gold_entity_counts[tag[2:]] += 1
+total_gold = sum(gold_entity_counts.values())
+print(f"\nGold entities: {total_gold:,} total — " + ", ".join(f"{t}: {c:,}" for t, c in sorted(gold_entity_counts.items())))
+
 print(f"\n{args.split.capitalize()} entity-level results")
-print(f"{'Type':10} {'Precision':>10} {'Recall':>10} {'F1':>10} {'Entities':>10}")
+for avg in ['micro', 'macro', 'weighted']:
+    p = precision_score(y_true, y_pred, average=avg)
+    r = recall_score(y_true, y_pred, average=avg)
+    f1 = f1_score(y_true, y_pred, average=avg)
+    print(f"{avg} avg — precision: {p:.3f}  recall: {r:.3f}  f1: {f1:.3f}")
 
-for entity_type in ["Overall", "PER", "ORG", "LOC", "MISC"]:
-    if entity_type == "Overall":
-        gold = gold_entities
-        predicted = predicted_entities
-    else:
-        gold = { entity for entity in gold_entities if entity[3] == entity_type }
-        predicted = { entity for entity in predicted_entities if entity[3] == entity_type}
-
-    precision, recall, f1 = calculate_scores(gold, predicted)
-
-    print(f"{entity_type:10} {precision:10.4f} {recall:10.4f} {f1:10.4f} {len(gold):10,d}")
+print("\nPer-entity results:")
+print(classification_report(y_true, y_pred, digits=4))
